@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { TOOL_COMMANDS, cliBinaryCandidates, commonProjectScanRoots, discoverProjectRoot, discoverProjects, findClaudeDesktopApp, normalizeState, probeCli, projectFile, resolveProjects, resolveTdkBinary, startAppServer, startupScanRoots } from "../src/app.js";
+import { TOOL_COMMANDS, cleanupCandidates, cliBinaryCandidates, commonProjectScanRoots, discoverProjectRoot, discoverProjects, findClaudeDesktopApp, normalizeState, probeCli, projectFile, resolveProjects, resolveTdkBinary, startAppServer, startupScanRoots } from "../src/app.js";
 
 const servers = [];
 const tempDirs = [];
@@ -11,6 +11,38 @@ const tempDirs = [];
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
   for (const directory of tempDirs.splice(0)) rmSync(directory, { recursive: true, force: true });
+});
+
+const cleanupRows = [
+  ["app-caches", "Library/Caches"],
+  ["logs", "Library/Logs"],
+  ["npm", ".npm"],
+  ["bun", ".bun/install/cache"],
+  ["pnpm", "Library/pnpm"],
+  ["dot-cache", ".cache"],
+  ["brew", "Library/Caches/Homebrew"],
+  ["docker", null],
+];
+
+function assertCleanupCandidates(home) {
+  const rows = cleanupCandidates(home);
+  assert.deepEqual(
+    rows.map(({ id, path, requiresDocker }) => ({ id, path, requiresDocker: Boolean(requiresDocker) })),
+    cleanupRows.map(([id, relativePath]) => ({ id, path: relativePath === null ? null : join(home, relativePath), requiresDocker: id === "docker" })),
+  );
+}
+
+it("lists cleanup candidates with static metadata for an empty home", () => {
+  const home = mkdtempSync(join(tmpdir(), "flisk-cleanup-"));
+  tempDirs.push(home);
+  assertCleanupCandidates(home);
+});
+
+it("lists the same cleanup candidates when only .npm exists", () => {
+  const home = mkdtempSync(join(tmpdir(), "flisk-cleanup-"));
+  tempDirs.push(home);
+  mkdirSync(join(home, ".npm"));
+  assertCleanupCandidates(home);
 });
 
 function projectFixture(name) {
