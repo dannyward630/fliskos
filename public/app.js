@@ -390,6 +390,13 @@ function syncNav() {
   document.querySelector("#apps-nav").classList.toggle("active", page === "apps");
 }
 
+function applyDocumentTitle() {
+  const selected = !page && projects.find((project) => project.id === selectedProjectId);
+  document.title = formDialog.open && formDialog.dataset.documentTitle
+    ? formDialog.dataset.documentTitle
+    : selected ? `${selected.name} · FliskOS` : "FliskOS";
+}
+
 function render() {
   const view = page ?? selectedProjectId ?? "overview";
   const scrollTop = view === lastView ? content.scrollTop : 0;
@@ -402,6 +409,7 @@ function render() {
   else if (selected) renderDetail(selected);
   else renderOverview();
   syncNav();
+  applyDocumentTitle();
   applyCliCapability();
   decorateButtons();
   applyActiveNotice();
@@ -1086,6 +1094,11 @@ async function loadMeta() {
 
 const formDialog = document.querySelector("#form-dialog");
 
+formDialog.addEventListener("close", () => {
+  delete formDialog.dataset.documentTitle;
+  applyDocumentTitle();
+});
+
 function fieldMarkup(field) {
   const id = `f-${field.name}`;
   const hint = field.hint ? `<small>${esc(field.hint)}</small>` : "";
@@ -1095,7 +1108,7 @@ function fieldMarkup(field) {
   return `<label class="field" for="${id}">${esc(field.label)}<input id="${id}" name="${esc(field.name)}" type="${field.type === "number" ? "number" : "text"}" value="${esc(field.value ?? "")}" placeholder="${esc(field.placeholder ?? "")}" autocomplete="off" spellcheck="false" ${field.list ? `list="${id}-list"` : ""}>${field.list ? `<datalist id="${id}-list">${field.list.map((item) => `<option value="${esc(item)}"></option>`).join("")}</datalist>` : ""}${hint}</label>`;
 }
 
-function openForm({ title, intro = "", fields, submit, validate, run }) {
+function openForm({ title, intro = "", fields, submit, validate, run, documentTitle = "" }) {
   formDialog.innerHTML = `<form class="form" novalidate>
     <div class="modal-head"><h2 id="form-title">${esc(title)}</h2><button class="button quiet" type="button" data-close>${btnIcon("close")}Close</button></div>
     <div class="form-body">${intro ? `<p class="form-intro">${esc(intro)}</p>` : ""}<div id="form-error" class="form-error" role="alert" tabindex="-1" hidden></div>${fields.map(fieldMarkup).join("")}<pre class="form-output" hidden></pre></div>
@@ -1161,7 +1174,9 @@ function openForm({ title, intro = "", fields, submit, validate, run }) {
       submitButton.disabled = false;
     }
   });
+  formDialog.dataset.documentTitle = documentTitle;
   formDialog.showModal();
+  applyDocumentTitle();
   form.querySelector("input, select")?.focus();
 }
 
@@ -1263,6 +1278,7 @@ async function openNewProject() {
   const info = await loadMeta();
   openForm({
     title: "New project",
+    documentTitle: "New project · FliskOS",
     intro: `Runs ${cliProgram()} project to create a blank project or clone a starter template.`,
     fields: [
       { name: "name", label: "Folder name", placeholder: "my-shop" },
